@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Play, Sparkles, Award, HelpCircle, Shield, Volume2, Coins, Flame, Calendar, RefreshCw, Trophy, Zap, ChevronRight, Settings, Info, Music, Star, Globe } from 'lucide-react';
+import { Play, Sparkles, Award, HelpCircle, Shield, Volume2, Coins, Flame, Calendar, RefreshCw, Trophy, Zap, ChevronRight, Settings, Info, Music, Star, Globe, Minus, Plus, Shuffle } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Level, UserStats, GameSettings } from '../types';
 import { storyLevels } from './LevelData';
@@ -29,6 +29,12 @@ export default function MenuHome({ stats, settings, onUpdateSettings, onSelectLe
   const [activeTab, setActiveTab] = useState<'worlds' | 'modes' | 'settings'>('worlds');
   const [selectedWorld, setSelectedWorld] = useState<number>(1);
   const [showDailySuccess, setShowDailySuccess] = useState(false);
+
+  // Default to 1, or count of completed procedural levels + 1
+  const [endlessLevelNumber, setEndlessLevelNumber] = useState<number>(() => {
+    const completedProceduralCount = stats.completedLevels.filter(id => id.startsWith('procedural_')).length;
+    return completedProceduralCount + 1;
+  });
 
   // Auto-play ambient background music on load if volume > 0
   useEffect(() => {
@@ -123,11 +129,9 @@ export default function MenuHome({ stats, settings, onUpdateSettings, onSelectLe
 
   const startEndlessMode = (difficulty: 'Easy' | 'Medium' | 'Hard') => {
     audio.playSfx('button');
-    // Generate endless procedural level based on current completed levels index
-    const procIndex = stats.completedLevels.length + 1;
-    // Dynamically generate from our LevelData generator
+    // Dynamically generate from our LevelData generator with selected level index
     import('./LevelData').then(({ generateProceduralLevel }) => {
-      const endlessLvl = generateProceduralLevel(procIndex, difficulty);
+      const endlessLvl = generateProceduralLevel(endlessLevelNumber, difficulty);
       onSelectLevel(endlessLvl, true, false);
     });
   };
@@ -373,26 +377,115 @@ export default function MenuHome({ stats, settings, onUpdateSettings, onSelectLe
             </div>
 
             {/* Endless AI Puzzle Mode Card */}
-            <div className="bg-gradient-to-br from-cyan-950/10 to-slate-900/80 p-6 rounded-2xl border border-cyan-500/20 shadow-xl space-y-4 relative overflow-hidden">
+            <div className="bg-gradient-to-br from-cyan-950/10 to-slate-900/80 p-6 rounded-2xl border border-cyan-500/20 shadow-xl space-y-5 relative overflow-hidden">
               <div className="absolute top-0 right-0 w-24 h-24 bg-cyan-500/5 rounded-full blur-2xl pointer-events-none" />
-              <div className="flex items-center gap-2">
-                <div className="p-2.5 bg-cyan-500/10 text-cyan-400 rounded-xl border border-cyan-500/20">
-                  <RefreshCw size={20} className="animate-spin" style={{ animationDuration: '6s' }} />
+              
+              {/* Header */}
+              <div className="flex items-center justify-between gap-2 border-b border-cyan-500/10 pb-3">
+                <div className="flex items-center gap-2">
+                  <div className="p-2.5 bg-cyan-500/10 text-cyan-400 rounded-xl border border-cyan-500/20">
+                    <RefreshCw size={20} className="animate-spin" style={{ animationDuration: '6s' }} />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-lg font-mono text-cyan-400">Endless AI Puzzles</h3>
+                    <p className="text-xs text-slate-400">Infinite procedurally constructed chambers</p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="font-bold text-lg font-mono text-cyan-400">Endless AI Puzzles</h3>
-                  <p className="text-xs text-slate-400">Infinite procedurally constructed chambers</p>
+                <div className="text-right">
+                  <span className="text-[10px] font-mono bg-cyan-950/40 text-cyan-400 px-2.5 py-1 rounded-full border border-cyan-500/20">
+                    INFINITE SEEDS
+                  </span>
                 </div>
               </div>
 
+              {/* LEVEL/SEED SELECTION INTERACTIVE PANEL */}
+              <div className="space-y-3 bg-slate-950/40 p-4 rounded-xl border border-slate-800/60">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-mono text-slate-400 block uppercase tracking-wider">
+                    Chamber Seed / Level
+                  </label>
+                  <button 
+                    onClick={() => {
+                      audio.playSfx('button');
+                      const randSeed = Math.floor(1 + Math.random() * 99999);
+                      setEndlessLevelNumber(randSeed);
+                    }}
+                    className="text-[11px] font-mono text-cyan-400 hover:text-cyan-300 flex items-center gap-1 transition-all"
+                  >
+                    <Shuffle size={12} /> Randomize
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => {
+                      audio.playSfx('button');
+                      setEndlessLevelNumber(prev => Math.max(1, prev - 1));
+                    }}
+                    className="p-2.5 bg-slate-900 border border-slate-800 hover:border-cyan-500/30 text-slate-400 hover:text-cyan-400 rounded-xl cursor-pointer transition-all active:scale-95"
+                  >
+                    <Minus size={16} />
+                  </button>
+                  
+                  <input
+                    type="number"
+                    min="1"
+                    max="999999"
+                    value={endlessLevelNumber}
+                    onChange={(e) => {
+                      const val = Math.max(1, Math.min(999999, parseInt(e.target.value) || 1));
+                      setEndlessLevelNumber(val);
+                    }}
+                    className="flex-grow text-center font-mono font-bold text-lg bg-slate-900 border border-slate-800 focus:border-cyan-500/50 outline-none text-cyan-300 py-1.5 rounded-xl"
+                  />
+
+                  <button
+                    onClick={() => {
+                      audio.playSfx('button');
+                      setEndlessLevelNumber(prev => Math.min(999999, prev + 1));
+                    }}
+                    className="p-2.5 bg-slate-900 border border-slate-800 hover:border-cyan-500/30 text-slate-400 hover:text-cyan-400 rounded-xl cursor-pointer transition-all active:scale-95"
+                  >
+                    <Plus size={16} />
+                  </button>
+                </div>
+
+                {/* Preset shortcuts */}
+                <div className="flex flex-wrap justify-between gap-1 pt-1">
+                  {[1, 10, 50, 100, 1000, 9999].map((lvl) => (
+                    <button
+                      key={lvl}
+                      onClick={() => {
+                        audio.playSfx('button');
+                        setEndlessLevelNumber(lvl);
+                      }}
+                      className={`text-[10px] font-mono px-2 py-1 rounded border transition-all ${
+                        endlessLevelNumber === lvl 
+                          ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40' 
+                          : 'bg-slate-900/60 text-slate-500 border-slate-800 hover:text-slate-300 hover:border-slate-700'
+                      }`}
+                    >
+                      #{lvl}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* LAUNCH SECTION */}
               <div className="space-y-2">
-                <label className="text-xs font-mono text-slate-400 block">SELECT DESIRED DIFFICULTY</label>
+                <label className="text-xs font-mono text-slate-400 block uppercase tracking-wider text-center">
+                  LAUNCH TO SEED #{endlessLevelNumber} WITH DIFFICULTY:
+                </label>
                 <div className="grid grid-cols-3 gap-2">
-                  {['Easy', 'Medium', 'Hard'].map((diff) => (
+                  {[
+                    { diff: 'Easy', color: 'hover:border-emerald-500/30 hover:text-emerald-400' },
+                    { diff: 'Medium', color: 'hover:border-cyan-500/30 hover:text-cyan-400' },
+                    { diff: 'Hard', color: 'hover:border-red-500/30 hover:text-red-400' }
+                  ].map(({ diff, color }) => (
                     <button
                       key={diff}
                       onClick={() => startEndlessMode(diff as any)}
-                      className="py-2 bg-slate-950/60 border border-slate-800 hover:border-cyan-500/30 hover:text-cyan-400 text-xs font-bold font-mono rounded-xl cursor-pointer transition-all"
+                      className={`py-3 bg-slate-950/60 border border-slate-800 ${color} text-xs font-bold font-mono rounded-xl cursor-pointer transition-all active:scale-95`}
                     >
                       {diff}
                     </button>

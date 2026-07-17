@@ -12,6 +12,7 @@ import HelpSection from './components/HelpSection';
 import AboutPrivacy from './components/AboutPrivacy';
 import StatsAchievements from './components/StatsAchievements';
 import { audio } from './components/AudioEngine';
+import AdBanner from './components/AdBanner';
 
 const LOCAL_STATS_KEY = 'mindecho_stats_v1';
 const LOCAL_SETTINGS_KEY = 'mindecho_settings_v1';
@@ -137,6 +138,20 @@ export default function App() {
                   setActiveLevel(null);
                   setScreen('home');
                 }}
+                onPlayNextEndless={() => {
+                  audio.playSfx('button');
+                  if (activeLevel) {
+                    const match = activeLevel.id.match(/^procedural_(\d+)$/);
+                    if (match) {
+                      const currentIndex = parseInt(match[1], 10);
+                      const nextIndex = currentIndex + 1;
+                      import('./components/LevelData').then(({ generateProceduralLevel }) => {
+                        const nextLvl = generateProceduralLevel(nextIndex, activeLevel.difficulty as any);
+                        setActiveLevel(nextLvl);
+                      });
+                    }
+                  }
+                }}
               />
             </motion.div>
           )}
@@ -197,6 +212,8 @@ export default function App() {
           )}
         </AnimatePresence>
       </main>
+
+      {screen !== 'game' && <AdBanner />}
 
       {/* Cybernetic accent line */}
       <footer className="py-4 border-t border-slate-900/40 text-center text-slate-600 text-[10px] font-mono tracking-wider z-10 bg-slate-950/80 backdrop-blur-sm">

@@ -552,8 +552,17 @@ function seededRandom(seed: number) {
 // Procedural level generator for Endless Mode
 export function generateProceduralLevel(levelIndex: number, difficulty: 'Easy' | 'Medium' | 'Hard'): Level {
   const seed = levelIndex * 1337;
-  const rand = () => seededRandom(seed);
+  const seededRand = (s: number) => {
+    const x = Math.sin(s) * 10000;
+    return x - Math.floor(x);
+  };
   
+  let rngSeed = seed;
+  const nextRand = () => {
+    rngSeed += 1;
+    return seededRand(rngSeed);
+  };
+
   // Choose sizes based on difficulty
   let width = 7;
   let height = 7;
@@ -620,15 +629,22 @@ export function generateProceduralLevel(levelIndex: number, difficulty: 'Easy' |
     targetId: `door_proc`,
   };
 
-  // Add some random blockages / walls that don't block the path entirely
+  // Fill in random elements depending on difficulty and seed
   for (let y = 2; y < height - 2; y++) {
     for (let x = 2; x < width - 2; x++) {
-      const randomVal = seededRandom(seed + y * width + x);
-      // Place random walls, boxes or key-doors based on difficulty
-      if (randomVal < 0.2) {
+      // Don't override critical paths/locations
+      if ((x === px && y === py) || (x === gx && y === gy) || (x === doorX && y === doorY) || (x === switchX && y === switchY)) {
+        continue;
+      }
+
+      const randomVal = nextRand();
+      
+      // Walls
+      if (randomVal < 0.18) {
         grid[y][x].type = 'wall';
-      } else if (randomVal > 0.8 && difficulty !== 'Easy') {
-        // Place a box
+      } 
+      // Pushable box
+      else if (randomVal > 0.82 && difficulty !== 'Easy') {
         entities.push({
           id: `box_proc_${genId()}`,
           type: 'box',
@@ -636,27 +652,92 @@ export function generateProceduralLevel(levelIndex: number, difficulty: 'Easy' |
           y,
         });
       }
+      // Hazard blocks (spikes) - only for Hard
+      else if (randomVal > 0.77 && randomVal <= 0.82 && difficulty === 'Hard') {
+        grid[y][x].type = 'hazard';
+      }
     }
   }
 
-  // Make sure player starting area and pathways are clear
-  grid[1][2].type = 'floor';
-  grid[2][1].type = 'floor';
-  grid[doorY - 1][doorX].type = 'floor';
-  grid[switchY - 1][switchX].type = 'floor';
+  // Inject PORTAL PAIR for Medium & Hard
+  if (difficulty !== 'Easy' && nextRand() > 0.4) {
+    const p1x = 2;
+    const p1y = height - 3;
+    const p2x = width - 3;
+    const p2y = 2;
 
-  // Add a key and key door for medium/hard
+    if (grid[p1y] && grid[p1y][p1x] && grid[p2y] && grid[p2y][p2x]) {
+      const portal1Id = `portal_proc_1_${genId()}`;
+      const portal2Id = `portal_proc_2_${genId()}`;
+
+      grid[p1y][p1x] = {
+        id: portal1Id,
+        type: 'portal',
+        targetId: portal2Id,
+      };
+      grid[p2y][p2x] = {
+        id: portal2Id,
+        type: 'portal',
+        targetId: portal1Id,
+      };
+    }
+  }
+
+  // Inject COLOR GATES / SWITCH for Hard
+  if (difficulty === 'Hard' && nextRand() > 0.5) {
+    const colGateX = Math.floor(width / 2);
+    const colGateY = Math.floor(height / 2);
+    const colSwitchX = width - 2;
+    const colSwitchY = 1;
+
+    if (grid[colGateY] && grid[colGateY][colGateX]) {
+      grid[colGateY][colGateX] = {
+        id: `color_gate_proc_${genId()}`,
+        type: 'color_gate',
+        color: 'red',
+        isOpen: false,
+      };
+    }
+    if (grid[colSwitchY] && grid[colSwitchY][colSwitchX]) {
+      grid[colSwitchY][colSwitchX] = {
+        id: `color_switch_proc_${genId()}`,
+        type: 'color_switch',
+      };
+    }
+  }
+
+  // Make sure player starting area and critical pathways are clear of walls
+  const clearCoords = [
+    [px, py], [px + 1, py], [px, py + 1],
+    [gx, gy], [gx, gy - 1], [gx - 1, gy],
+    [doorX, doorY], [doorX - 1, doorY], [doorX, doorY - 1],
+    [switchX, switchY], [switchX + 1, switchY], [switchX, switchY - 1]
+  ];
+  clearCoords.forEach(([cx, cy]) => {
+    if (grid[cy] && grid[cy][cx] && grid[cy][cx].type === 'wall') {
+      grid[cy][cx].type = 'floor';
+    }
+  });
+
+  // Add a key and key door for Medium/Hard
   if (difficulty !== 'Easy') {
-    const keyX = Math.floor(2 + seededRandom(seed + 9) * (width - 4));
-    const keyY = Math.floor(2 + seededRandom(seed + 10) * (height - 4));
-    if (grid[keyY] && grid[keyY][keyX] && grid[keyY][keyX].type === 'floor') {
+    const keyX = Math.floor(2 + nextRand() * (width - 4));
+    const keyY = Math.floor(2 + nextRand() * (height - 4));
+    
+    // Ensure key space is a floor
+    if (grid[keyY] && grid[keyY][keyX]) {
+      if (grid[keyY][keyX].type === 'wall') {
+        grid[keyY][keyX].type = 'floor';
+      }
+      
       entities.push({
         id: `key_proc`,
         type: 'key',
         x: keyX,
         y: keyY,
       });
-      // Place a door somewhere
+
+      // Place key door somewhere blocking
       const dX = Math.floor(width / 2);
       const dY = Math.floor(height / 2);
       if (grid[dY] && grid[dY][dX] && grid[dY][dX].type === 'floor') {
@@ -665,14 +746,17 @@ export function generateProceduralLevel(levelIndex: number, difficulty: 'Easy' |
           type: 'door',
           isOpen: false,
         };
-        grid[switchY][switchX].targetId = `keydoor_proc`; // link switch to that instead
+        // Link switch to key door
+        grid[switchY][switchX].targetId = `keydoor_proc`;
       }
     }
   }
 
+  const isMirror = difficulty === 'Hard' && nextRand() > 0.6;
+
   return {
     id: `procedural_${levelIndex}`,
-    name: `Neural Echo ${levelIndex + 1}`,
+    name: `Neural Echo #${levelIndex}`,
     description: `A procedurally synthesized neuro-puzzle of ${difficultyName} complexity. Run to the plate, then head to the exit!`,
     width,
     height,
@@ -680,10 +764,10 @@ export function generateProceduralLevel(levelIndex: number, difficulty: 'Easy' |
     entities,
     world: 4, // Procedural World
     difficulty: difficultyName,
-    parTime: 45 + levelIndex * 5,
-    parMoves: 30 + levelIndex * 3,
-    hint: 'Trigger the plates in sequence and let your Echo repeat the timing while you move past the barriers.',
+    parTime: 40 + Math.min(60, Math.floor(levelIndex * 0.5)),
+    parMoves: 25 + Math.min(40, Math.floor(levelIndex * 0.3)),
+    hint: 'Trigger the pressure plates in coordinated sequence. Let your Echo hold pathways while you move past the temporal barriers.',
     gravity: 'down',
-    isMirrorWorld: difficulty === 'Hard' && seededRandom(seed + 4) > 0.6,
+    isMirrorWorld: isMirror,
   };
 }

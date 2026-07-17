@@ -11,6 +11,7 @@ interface LevelBoardProps {
   onExit: () => void;
   isEndless?: boolean;
   isDaily?: boolean;
+  onPlayNextEndless?: () => void;
 }
 
 interface Particle {
@@ -23,7 +24,7 @@ interface Particle {
   alpha: number;
 }
 
-export default function LevelBoard({ level, stats, activeSkin, onUpdateStats, onExit, isEndless, isDaily }: LevelBoardProps) {
+export default function LevelBoard({ level, stats, activeSkin, onUpdateStats, onExit, isEndless, isDaily, onPlayNextEndless }: LevelBoardProps) {
   // Current state of grid and entities for this playthrough
   const [grid, setGrid] = useState<Cell[][]>([]);
   const [entities, setEntities] = useState<Entity[]>([]);
@@ -1346,12 +1347,29 @@ export default function LevelBoard({ level, stats, activeSkin, onUpdateStats, on
               </div>
             </div>
 
-            <button
-              onClick={onExit}
-              className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-mono font-bold rounded-2xl shadow-lg shadow-emerald-500/20 cursor-pointer transition-all"
-            >
-              Return to Core
-            </button>
+            {isEndless && onPlayNextEndless ? (
+              <div className="flex flex-col gap-2 w-full">
+                <button
+                  onClick={onPlayNextEndless}
+                  className="w-full py-3.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-mono font-black rounded-2xl shadow-lg shadow-cyan-500/20 cursor-pointer transition-all flex items-center justify-center gap-1.5"
+                >
+                  <Sparkles size={16} /> PLAY NEXT LEVEL
+                </button>
+                <button
+                  onClick={onExit}
+                  className="w-full py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-mono font-bold rounded-2xl cursor-pointer transition-all text-xs"
+                >
+                  Return to Core
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={onExit}
+                className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-mono font-bold rounded-2xl shadow-lg shadow-emerald-500/20 cursor-pointer transition-all"
+              >
+                Return to Core
+              </button>
+            )}
           </div>
         </div>
       )}
