@@ -1,0 +1,6 @@
+{
+  "name": "Mind Echo",
+  "description": "A grid-based logic puzzle game where your actions are recorded and automatically replayed as an Echo after 5 seconds to help you solve multi-step puzzles.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
